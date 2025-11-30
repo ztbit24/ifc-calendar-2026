@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>International Fixed Calendar (IFC) - 2026 - Dinamikus</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* -------------------------- */
+        /* ALAP STÍLUSOK (Világos mód) */
+        /* -------------------------- */
+        :root {
+            --bg-color: #f4f4f9;
+            --text-color: #333;
+            --card-bg: #ffffff;
+            --card-border: #ddd;
+            --card-shadow: rgba(0,0,0,0.1);
+            --header-color: #0056b3;
+            --day-hover: #e0f7fa;
+            --week-end-day: #fff9c4;
+        }
+
+        body {
+            font-family: 'Montserrat', Arial, sans-serif;
+            margin: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow-x: hidden;
+            transition: background-color 0.5s, color 0.5s;
+        }
+        h1 {
+            color: var(--header-color);
+            text-align: center;
+            font-weight: 700;
+        }
+        
+        /* -------------------------- */
+        /* SÖTÉT MÓD (prefers-color-scheme) */
+        /* -------------------------- */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #121212;
+                --text-color: #e0e0e0;
+                --card-bg: #1e1e1e;
+                --card-border: #333;
+                --card-shadow: rgba(255,255,255,0.1);
+                --header-color: #4da6ff;
+                --day-hover: #2a2a2a;
+                --week-end-day: #4f4b2e;
+            }
+            .month-box:hover {
+                 box-shadow: 0 12px 25px var(--card-shadow);
+            }
+            .month-name {
+                background: linear-gradient(45deg, #4da6ff, #5cb874); 
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+            }
+            th {
+                background-color: #2a2a2a !important;
+                color: #bdbdbd !important;
+            }
+            .year-day {
+                background-color: #ffc107 !important;
+                color: #121212 !important;
+            }
+            /* Konverter és Navigáció stílusok */
+            #controls-panel input, #controls-panel select, #controls-panel button {
+                background-color: #333;
+                color: #e0e0e0;
+                border: 1px solid #555;
+            }
+        }
+        
+        /* -------------------------- */
+        /* KÁRTYA & ANIMÁCIÓK */
+        /* -------------------------- */
+        .calendar-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 25px;
+            max-width: 1400px;
+            margin: auto;
+            padding: 10px;
+            transition: all 0.5s ease;
+        }
+        .month-box {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            box-shadow: 0 4px 10px var(--card-shadow);
+            padding: 15px;
+            width: calc(33.333% - 25px);
+            box-sizing: border-box;
+            transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out, opacity 0.5s ease-out, transform 0.5s ease-out;
+            opacity: 0; 
+            transform: translateY(20px); 
+        }
+
+        /* Hónap Fókusz: Halványítja a többit a szülő hover-jére */
+        .calendar-container:hover .month-box {
+            opacity: 0.5;
+        }
+        .calendar-container:hover .month-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 25px var(--card-shadow);
+            opacity: 1; /* A fókuszban lévő visszaáll teljesre */
+        }
+
+        .month-name {
+            font-size: 1.8em; 
+            text-align: center;
+            margin-bottom: 15px;
+            font-weight: 700;
+            background: linear-gradient(45deg, #007bff, #28a745); 
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        /* -------------------------- */
+        /* TÁBLÁZAT & JELÖLÉSEK */
+        /* -------------------------- */
+        table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        th, td { text-align: center; padding: 7px 4px; border: 1px solid #eee; transition: background-color 0.2s; }
+        th { background-color: #e9ecef; color: #495057; font-weight: 500; }
+        td:hover { background-color: var(--day-hover); }
+        
+        /* IFC fix napok */
+        .sunday { color: #dc3545; }
+        .saturday { color: #007bff; }
+        .week-end-day { background-color: var(--week-end-day) !important; font-weight: bold; }
+
+        /* Különleges Kiemelések */
+        .today { 
+            border: 3px solid #ff7700 !important; 
+            font-weight: bold; 
+            background-color: #ffead8 !important;
+            box-shadow: 0 0 5px #ff7700;
+        }
+        .full-moon { background-color: #c7c7ff; color: #1a1a73; font-weight: bold; }
+        .new-moon { background-color: #555; color: #fff; font-weight: bold; }
+        .event { background-color: #7ef07e; font-weight: bold; border: 1px dashed #008000; }
+
+        /* -------------------------- */
+        /* VEZÉRLŐPULT */
+        /* -------------------------- */
+        #controls-panel {
+            text-align: center;
+            padding: 20px;
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 5px var(--card-shadow);
+            margin-bottom: 30px;
+        }
+        #controls-panel label { margin: 0 15px; font-weight: 600; }
+        #controls-panel input, #controls-panel select, #controls-panel button {
+            padding: 8px 12px;
+            margin: 5px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+        .year-day {
+            /* ... stílusok változatlanok a korábbi válaszból ... */
+            transition: all 0.3s ease-in-out;
+        }
+        
+        /* Reszponzivitás */
+        @media (max-width: 1000px) { .month-box { width: calc(50% - 25px); } }
+        @media (max-width: 600px) { .month-box { width: 100%; } }
+    </style>
+</head>
+<body>
+
+    <h1>✨ 2026 International Fixed Calendar (IFC) ✨</h1>
+    <p class="note">A naptár automatikusan alkalmazkodik a böngésződ **Sötét/Világos Mód** beállításaihoz. Minden IFC hónap Vasárnaptól Szombatig tart.</p>
+
+    <div id="controls-panel">
+        
+        <label for="month-jump">Gyorsnavigáció:</label>
+        <select id="month-jump" onchange="jumpToMonth(this.value)">
+            <option value="">Ugrás a hónapra...</option>
+            </select>
+        
+        <hr style="margin: 15px 0; border-color: var(--card-border);">
+
+        <label for="gregorian-date">Gergely Dátum Konvertálása (2026):</label>
+        <input type="date" id="gregorian-date" value="2026-01-01" min="2026-01-01" max="2026-12-31">
+        <button onclick="convertDate()">Konvertálás</button>
+        <p id="conversion-result" style="font-weight: bold; margin-top: 10px;"></p>
+
+        <hr style="margin: 15px 0; border-color: var(--card-border);">
+        
+        <label for="event-day">Ismétlődő Esemény Kiemelése:</label>
+        <select id="event-day" onchange="highlightRecurringEvent()">
+            <option value="">Nincs kiemelés</option>
+            <option value="1">Minden hónap 1. napja</option>
+            <option value="7">Minden 7. nap (Szombat)</option>
+            <option value="15">Minden 15. nap</option>
+            <option value="27">Minden 4. Péntek</option>
+        </select>
+    </div>
+
+    <div class="calendar-container">
+    </div>
+
+    <div class="calendar-container">
+        <div class="year-day">
+            🌟 **Év Napja (Year Day)** 🌟<br>
+            Az év 365. napja. Nem része a heti ciklusnak és nem tartozik egyetlen hónaphoz sem.
+        </div>
+    </div>
+    
+    <div class="note">
+        *2026 nem szökőév. Szökőév esetén (pl. 2028-ban) a Szökőnap a February 28. és March 1. közé kerülne.*
+    </div>
+
+<script>
+    // ----------------------------------------------------
+    // JavaScript Logika: IFC Konverzió és Interaktivitás
+    // ----------------------------------------------------
+    const IFC_MONTHS = [
+        "January", "February", "March", "April", 
+        "May", "Sol (Új hónap)", "July", "August", 
+        "September", "October", "November", "December", 
+        "Undecember (13. hónap)"
+    ];
+    
+    // 2026 Telihold (🌕) és Újhold (🌑) dátumok (Hónap-Nap formátumban)
+    const FULL_MOONS = ["1-3", "2-1", "3-3", "4-2", "5-1", "5-31", "6-30", "7-29", "8-28", "9-26", "10-26", "11-24", "12-24"];
+    const NEW_MOONS = ["1-18", "2-17", "3-17", "4-17", "5-17", "6-15", "7-15", "8-14", "9-13", "10-13", "11-11", "12-11"];
+
+    // Gergely naptár hónapok napjainak száma (nem szökőév)
+    const GREGORIAN_MONTH_DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+    /**
+     * Kiszámítja az IFC dátumot a Gergely DOY (Day of Year) alapján.
+     * @param {number} doy - Day of Year (1-365).
+     * @returns {{monthName: string, day: number, isYearDay: boolean}}
+     */
+    function calculateIFCDate(doy) {
+        if (doy === 365) {
+            return { monthName: "Year Day", day: 365, isYearDay: true };
+        }
+        
+        // 13 * 28 = 364 nap
+        const ifcMonthIndex = Math.floor((doy - 1) / 28);
+        const ifcDay = ((doy - 1) % 28) + 1;
+        
+        return {
+            monthName: IFC_MONTHS[ifcMonthIndex],
+            day: ifcDay,
+            isYearDay: false
+        };
+    }
+
+    /**
+     * Kiszámítja a Gergely dátum DOY (Day of Year) számát 2026-ra.
+     * @param {Date} date - Gergely dátum objektum.
+     * @returns {number} DOY (1-365).
+     */
+    function getDOY(date) {
+        let doy = date.getDate();
+        for (let m = 1; m < date.getMonth() + 1; m++) {
+            doy += GREGORIAN_MONTH_DAYS[m];
+        }
+        return doy;
+    }
+
+    /**
+     * Generál egy 28 napos naptár táblázatot.
+     * @param {string} monthName - IFC hónap neve.
+     * @param {number} monthIndex - IFC hónap indexe (0-12).
+     */
+    function generateMonthTable(monthName, monthIndex) {
+        const monthId = `month-${monthName.split(' ')[0]}`; // Pl. month-Sol
+        let html = `<div id="${monthId}" class="month-box">`;
+        html += `<div class="month-name">${monthName}</div>`;
+        html += '<table>';
+        html += '<thead><tr><th class="sunday">Vas</th><th>Hét</th><th>Ked</th><th>Sze</th><th>Csü</th><th>Pén</th><th class="saturday">Szo</th></tr></thead>';
+        html += '<tbody>';
+
+        let day = 1;
+        // Az IFC DOY-számításának alapja: az IFC hónap kezdő DOY-ja
+        const ifcStartDOY = monthIndex * 28 + 1; 
+
+        for (let i = 0; i < 4; i++) {
+            html += '<tr>';
+            for (let j = 0; j < 7; j++) {
+                const isWeekend = j === 0 || j === 6;
+                const isWeekEndDay = day % 7 === 0;
+                
+                let classes = isWeekend ? (j === 0 ? 'sunday' : 'saturday') : '';
+                if (isWeekEndDay) { classes += ' week-end-day'; }
+                
+                // Holdfázisok hozzáadása a Gergely dátum alapján
+                const currentDoy = ifcStartDOY + day - 1;
+                const date = new Date(2026, 0); // 2026. jan. 1.
+                date.setDate(date.getDate() + currentDoy - 1);
+                const month = date.getMonth() + 1;
+                const dateNum = date.getDate();
+                const dateString = `${month}-${dateNum}`;
+
+                if (FULL_MOONS.includes(dateString)) {
+                    classes += ' full-moon';
+                    html += `<td class="${classes}" title="Telihold (🌕)">${day}</td>`;
+                } else if (NEW_MOONS.includes(dateString)) {
+                    classes += ' new-moon';
+                    html += `<td class="${classes}" title="Újhold (🌑)">${day}</td>`;
+                } else {
+                    html += `<td class="${classes}">${day}</td>`;
+                }
+                
+                day++;
+            }
+            html += '</tr>';
+        }
+        html += '</tbody></table></div>';
+        return html;
+    }
+
+    /** Hónapok generálása és események indítása */
+    function initializeCalendar() {
+        const calendarContainer = document.querySelector('.calendar-container');
+        const monthJumpSelect = document.getElementById('month-jump');
+        calendarContainer.innerHTML = '';
+
+        IFC_MONTHS.forEach((month, index) => {
+            calendarContainer.innerHTML += generateMonthTable(month, index);
+            // Navigáció listájának feltöltése
+            const monthId = month.split(' ')[0];
+            monthJumpSelect.innerHTML += `<option value="month-${monthId}">${month}</option>`;
+        });
+
+        // Belépési animáció aktiválása
+        const monthBoxes = document.querySelectorAll('.month-box');
+        monthBoxes.forEach((box, index) => {
+            setTimeout(() => {
+                box.style.opacity = '1';
+                box.style.transform = 'translateY(0)';
+            }, index * 100); 
+        });
+
+        highlightToday();
+    }
+
+    /** Mai nap kiemelése */
+    function highlightToday() {
+        // Csak 2026-ban működik. Ha nem 2026 van, kihagyja.
+        const today = new Date();
+        if (today.getFullYear() !== 2026) return; 
+
+        const todayDoy = getDOY(today);
+        const ifcDate = calculateIFCDate(todayDoy);
+
+        if (ifcDate.isYearDay) {
+            document.querySelector('.year-day').classList.add('today');
+            return;
+        }
+
+        // Keresd meg a megfelelő cellát
+        const monthId = `month-${ifcDate.monthName.split(' ')[0]}`;
+        const monthElement = document.getElementById(monthId);
+        if (monthElement) {
+            // A nap száma alapján a <td>-t keresi meg a táblázatban
+            const dayCells = monthElement.querySelectorAll('td');
+            // Mivel a nap 1-től indul, az index a cellák listájában (nap - 1)
+            const targetCell = dayCells[ifcDate.day - 1]; 
+            if (targetCell) {
+                targetCell.classList.add('today');
+                targetCell.title = "A mai nap!";
+            }
+        }
+    }
+
+    /** Konverzió Gergely naptárról IFC-re */
+    function convertDate() {
+        const dateInput = document.getElementById('gregorian-date').value;
+        const resultDiv = document.getElementById('conversion-result');
+        
+        if (!dateInput) {
+            resultDiv.textContent = "Kérlek válassz dátumot.";
+            return;
+        }
+
+        const date = new Date(dateInput + "T00:00:00"); // Hozzáad T00:00:00 az időzóna problémák elkerülésére
+        const doy = getDOY(date);
+        const ifcDate = calculateIFCDate(doy);
+        
+        let resultText;
+        if (ifcDate.isYearDay) {
+            resultText = `Ezt a dátumot az **Év Napja** jelöli.`;
+        } else {
+            resultText = `IFC Dátum: **${ifcDate.monthName} ${ifcDate.day}**`;
+        }
+        resultDiv.innerHTML = resultText;
+    }
+
+    /** Ismétlődő események kiemelése */
+    function highlightRecurringEvent() {
+        // Távolíts el minden korábbi kiemelést
+        document.querySelectorAll('.event').forEach(el => el.classList.remove('event'));
+
+        const dayToHighlight = document.getElementById('event-day').value;
+        if (!dayToHighlight) return;
+
+        const dayNum = parseInt(dayToHighlight);
+        
+        document.querySelectorAll('.month-box').forEach(monthBox => {
+            const dayCells = monthBox.querySelectorAll('td');
+            if (dayNum >= 1 && dayNum <= 28) {
+                // A nap száma alapján a (dayNum - 1) indexű cellát kell kiemelni minden hónapban
+                const targetCell = dayCells[dayNum - 1]; 
+                if (targetCell) {
+                    targetCell.classList.add('event');
+                }
+            } else if (dayNum === 7) {
+                // Kiemel minden 7. napot (minden szombatot)
+                 dayCells.forEach((cell, index) => {
+                    if ((index + 1) % 7 === 0) {
+                        cell.classList.add('event');
+                    }
+                });
+            }
+        });
+        document.getElementById('conversion-result').innerHTML = `**${dayToHighlight}. nap / Hétvége** kiemelve a naptárban.`;
+    }
+
+    /** Gyorsnavigáció */
+    function jumpToMonth(id) {
+        if (id) {
+            const element = document.getElementById(id);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth' });
+                // Kiemelés (opcionális, a hover hatás miatt a fókusz magától is visszatér)
+                element.classList.add('month-box-focused'); 
+                setTimeout(() => {
+                    element.classList.remove('month-box-focused');
+                }, 1000);
+            }
+        }
+    }
+
+    initializeCalendar();
+</script>
+
+</body>
+</html>
